@@ -50,18 +50,23 @@ how many shares to trade in each time bin.
 
 - **Price process:** the unaffected mid follows **arithmetic Brownian motion**
   (AC convention — price moves are additive, not multiplicative):
-  `S_{k+1} = S_k + σ_k √τ · ξ_k`. So `σ` is in **dollars per day, not percent**
-  (e.g. `σ = 0.2` means a ~$0.20 daily standard deviation, *not* 20%). Prices
+  `S_{k+1} = S_k + σ_k √τ · ξ_k`. Volatility follows the volume U-shape:
+  `σ_k = σ · √(V_k / average bin volume)`. So `σ` is in **dollars per day, not percent**
+  (e.g. `σ = 2` means a ~$2 daily standard deviation, *not* 200%). Prices
   can in principle go negative; that's an accepted feature of the linear model,
   not a bug.
 - **State:** shares remaining `x` at time step `k`.
 - **Action:** shares to trade `n_k` in bin `k`.
-- **Temporary cost** for trading `n_k` over bin length `τ`:
-  `η · σ_k · (v_k / V_k)^{1/2} · n_k`, where `v_k = n_k / τ` is the trade rate
-  and `V_k` is the U-shaped volume available in bin `k`.
+- **Temporary cost** for trading `n_k` in bin `k`:
+  `η · σ · (n_k / V_k)^{1/2} · n_k`, where `V_k` is the market volume (in shares)
+  in that bin, taken from the U-shape. This term uses the daily `σ`, not `σ_k`.
 - **Permanent impact:** linear, `γ · n_k`, moves the reference price for all
-  future trades.
-- **Risk term:** `λ · σ² · Σ τ · x_k²` (variance of remaining holdings).
+  future trades. Its total, `(γ/2)X²`, is the same for every schedule, so the
+  solver and the comparison table leave it out.
+- **Risk term:** `λ · Σ σ_k² · τ · x_k²`, where `x_k` is the shares held at the
+  *start* of bin `k`, before that bin's sale. This slightly overstates risk: the
+  simulator sells at the price before the bin's move, so only the shares left
+  after the sale are actually exposed.
 - **Bellman recursion:** minimize immediate cost + risk + value-to-go, with the
   terminal constraint that inventory reaches zero by `T`.
 
@@ -70,14 +75,15 @@ Full derivation and every symbol is explained in
 
 ---
 
-## Planned deliverables
+## Status
 
-- [ ] DP solver for the extended model (C++)
-- [ ] Parametric synthetic market (U-shaped volume, arithmetic-BM mid-price)
-- [ ] Baselines: closed-form linear AC, TWAP, VWAP
+- [x] DP solver for the extended model (C++)
+- [x] Parametric synthetic market (U-shaped volume, arithmetic-BM mid-price)
+- [x] Baselines: closed-form linear AC, TWAP, VWAP
 - [ ] Sanity check: DP recovers linear AC when impact is linear + volume is flat
-- [ ] C++ engine writes results to CSV; thin Python/matplotlib layer for plots
-- [ ] Schedule-comparison plot (linear AC vs DP vs TWAP/VWAP)
+- [x] C++ engine writes results to CSV; thin Python/matplotlib layer for plots
+- [x] Schedule-comparison plot (linear AC vs DP vs TWAP/VWAP)
+- [x] Strategy comparison across 300 random markets
 - [ ] Cost/risk **efficient frontier** swept across `λ`
 
 ---
@@ -91,6 +97,8 @@ baselines.cpp   TWAP, VWAP, closed-form linear Almgren-Chriss
 solver.cpp      dynamic programming optimizer
 main.cpp        parameters, comparison table, writes schedules.csv
 plot.py         plots schedules.csv with matplotlib
+markets.cpp     runs every strategy in 300 random markets, writes markets.csv
+plot_markets.py scatter plots of markets.csv, saved as markets.png
 ```
 
 ---
@@ -109,6 +117,12 @@ Then build, run and plot:
 
 ```bash
 clang++ -std=c++17 -O2 main.cpp -o sim && ./sim && .venv/bin/python plot.py
+```
+
+To compare the strategies across many random markets:
+
+```bash
+clang++ -std=c++17 -O2 markets.cpp -o markets && ./markets && .venv/bin/python plot_markets.py
 ```
 
 ---

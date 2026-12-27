@@ -42,3 +42,4 @@ fig.suptitle(f"Each strategy across {len(rows)} simulated markets", color=INK, f
 fig.text(0.01, 0.925, "One dot per market. Blue = the strategy named above the panel, gray = the other three.", color=MUTED)
 fig.tight_layout(rect=(0, 0, 1, 0.92), h_pad=2.5)
 fig.savefig("markets.png", dpi=150)
+plt.show()
